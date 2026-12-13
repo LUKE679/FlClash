@@ -42,6 +42,35 @@ jobs:
             plugins/rust_api/rust
           cache-directories: .dart_tool/hooks_runner
 
+      - name: Ensure unzip is available
+        shell: bash
+        run: |
+          if ! command -v unzip >/dev/null 2>&1; then
+            mkdir -p "$RUNNER_TEMP/bin"
+            cat <<'EOF' > "$RUNNER_TEMP/bin/unzip"
+          #!/usr/bin/env bash
+          set -e
+          dest="."
+          archive=""
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              -d) dest="$2"; shift 2 ;;
+              -*) shift ;;
+              *) archive="$1"; shift ;;
+            esac
+          done
+          if command -v 7z >/dev/null 2>&1; then
+            exec 7z x -y -bso0 -bsp0 "-o$dest" "$archive"
+          elif [ -x "/c/Program Files/7-Zip/7z.exe" ]; then
+            exec "/c/Program Files/7-Zip/7z.exe" x -y -bso0 -bsp0 "-o$dest" "$archive"
+          else
+            exec powershell.exe -NoProfile -Command "Expand-Archive -Force -LiteralPath '$(cygpath -w "$archive")' -DestinationPath '$(cygpath -w "$dest")'"
+          fi
+          EOF
+            chmod +x "$RUNNER_TEMP/bin/unzip"
+            echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          fi
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
