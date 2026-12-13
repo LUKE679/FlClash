@@ -552,6 +552,7 @@ extension GeoResourceExt on GeoResource {
 enum PageLabel {
   dashboard,
   proxies,
+  ipCheck,
   profiles,
   tools,
   logs,

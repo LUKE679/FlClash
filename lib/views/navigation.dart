@@ -28,6 +28,14 @@ class Navigation implements NavigationPort {
             : [],
       ),
       NavigationItem(
+        glyph: AppGlyphs.radar,
+        label: PageLabel.ipCheck,
+        builder: (_) => const IpCheckView(),
+        modes: hasProxies
+            ? [NavigationItemMode.mobile, NavigationItemMode.desktop]
+            : [NavigationItemMode.desktop, NavigationItemMode.more],
+      ),
+      NavigationItem(
         glyph: AppGlyphs.requests,
         label: PageLabel.requests,
         builder: (_) => const RequestsView(),
