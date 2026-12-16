@@ -585,16 +585,19 @@ class _IpCheckViewState extends ConsumerState<IpCheckView> {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 10,
           children: [
-            Row(
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Expanded(
-                  child: Text(
-                    '${r.node} 检测详情',
-                    style: AppTextStyle.callout.of(context, emphasized: true),
-                  ),
+                Text(
+                  '${r.node} 检测详情',
+                  style: AppTextStyle.callout.of(context, emphasized: true),
                 ),
                 Wrap(
                   spacing: 8,
+                  runSpacing: 6,
                   children: [
                     TonalButton(
                       glyph: AppGlyphs.refresh,
@@ -658,6 +661,37 @@ class _IpCheckViewState extends ConsumerState<IpCheckView> {
   Widget _buildSourceRow(BuildContext context, IpCheckSourceResult s) {
     final cs = context.colorScheme;
     final (riskBg, riskFg) = _riskColors(context, s.risk);
+    final riskWidget = s.risk != null
+        ? _buildPill(context, '${s.risk}%', bg: riskBg, fg: riskFg)
+        : Text(
+            '—',
+            style: AppTextStyle.footnote
+                .of(context)
+                .copyWith(color: cs.onSurfaceVariant),
+          );
+    final detailsWidget = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 4,
+      children: [
+        if (s.flags.isNotEmpty)
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final entry in s.flags.entries)
+                _buildFlagTag(context, entry.key, entry.value),
+            ],
+          ),
+        if (s.note != null && s.note!.isNotEmpty)
+          Text(
+            s.note!,
+            style: AppTextStyle.caption1
+                .of(context)
+                .copyWith(color: cs.onSurfaceVariant),
+          ),
+      ],
+    );
+
     return DecoratedBox(
       decoration: ShapeDecoration(
         color: cs.surface,
@@ -668,76 +702,91 @@ class _IpCheckViewState extends ConsumerState<IpCheckView> {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 10,
-          children: [
-            SizedBox(
-              width: 120,
-              child: Column(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 460) {
+              return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
+                spacing: 6,
                 children: [
-                  Text(
-                    s.label,
-                    style: AppTextStyle.footnote.of(context, emphasized: true),
+                  Row(
+                    spacing: 8,
+                    children: [
+                      Expanded(
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 2,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              s.label,
+                              style: AppTextStyle.footnote
+                                  .of(context, emphasized: true),
+                            ),
+                            Text(
+                              '${s.ms}ms',
+                              style: AppTextStyle.caption1
+                                  .of(context)
+                                  .copyWith(color: cs.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (s.ok) riskWidget,
+                    ],
                   ),
-                  Text(
-                    '${s.ms}ms',
-                    style: AppTextStyle.caption1
-                        .of(context)
-                        .copyWith(color: cs.onSurfaceVariant),
-                  ),
+                  if (!s.ok)
+                    Text(
+                      '失败：${s.error ?? '未知'}',
+                      style: AppTextStyle.footnote
+                          .of(context)
+                          .copyWith(color: cs.onSurfaceVariant),
+                    )
+                  else
+                    detailsWidget,
                 ],
-              ),
-            ),
-            if (!s.ok)
-              Expanded(
-                child: Text(
-                  '失败：${s.error ?? '未知'}',
-                  style: AppTextStyle.footnote
-                      .of(context)
-                      .copyWith(color: cs.onSurfaceVariant),
-                ),
-              )
-            else ...[
-              SizedBox(
-                width: 68,
-                child: s.risk != null
-                    ? _buildPill(context, '${s.risk}%', bg: riskBg, fg: riskFg)
-                    : Text(
-                        '—',
-                        style: AppTextStyle.footnote
-                            .of(context)
-                            .copyWith(color: cs.onSurfaceVariant),
-                      ),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 4,
-                  children: [
-                    if (s.flags.isNotEmpty)
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        children: [
-                          for (final entry in s.flags.entries)
-                            _buildFlagTag(context, entry.key, entry.value),
-                        ],
-                      ),
-                    if (s.note != null && s.note!.isNotEmpty)
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 10,
+              children: [
+                SizedBox(
+                  width: 120,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
                       Text(
-                        s.note!,
+                        s.label,
+                        style: AppTextStyle.footnote
+                            .of(context, emphasized: true),
+                      ),
+                      Text(
+                        '${s.ms}ms',
                         style: AppTextStyle.caption1
                             .of(context)
                             .copyWith(color: cs.onSurfaceVariant),
                       ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ],
+                if (!s.ok)
+                  Expanded(
+                    child: Text(
+                      '失败：${s.error ?? '未知'}',
+                      style: AppTextStyle.footnote
+                          .of(context)
+                          .copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  )
+                else ...[
+                  SizedBox(width: 68, child: riskWidget),
+                  Expanded(child: detailsWidget),
+                ],
+              ],
+            );
+          },
         ),
       ),
     );

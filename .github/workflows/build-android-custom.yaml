@@ -1,0 +1,98 @@
+name: Build Custom FlClash (Android)
+
+on:
+  push:
+    branches:
+      - custom-ipcheck
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: 'Android ABI (arm64, armv7, amd64, or universal)'
+        required: false
+        default: 'arm64'
+        type: choice
+        options:
+          - arm64
+          - armv7
+          - universal
+
+concurrency:
+  group: custom-android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.1'
+  GO_VERSION: '1.27.1'
+  NDK_VERSION: r28c
+
+jobs:
+  build-android:
+    name: Android (${{ inputs.arch || 'arm64' }})
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+          cache-dependency-path: core/go.sum
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Setup NDK
+        uses: nttld/setup-ndk@v1
+        id: build-ndk
+        with:
+          ndk-version: ${{ env.NDK_VERSION }}
+          add-to-path: true
+          link-to-sdk: true
+
+      - name: Install Flutter dependencies
+        run: |
+          flutter --version
+          flutter pub get
+
+      - name: Analyze IP check module
+        run: flutter analyze --no-fatal-infos lib/common/ip_check_engine.dart lib/views/ip_check.dart lib/views/navigation.dart lib/common/l10n_labels.dart lib/enum/enum.dart
+
+      - name: Fetch CA certificates
+        shell: bash
+        env:
+          CA_BUNDLE: cacert-2026-09-25.pem
+          CA_BUNDLE_SHA256: a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
+        run: |
+          bundle=core/Clash.Meta/component/ca/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
+          echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
+
+      - name: Build Android APK
+        env:
+          ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
+          TARGET_ARCH: ${{ inputs.arch || 'arm64' }}
+        run: dart tool/package.dart android --arch "$TARGET_ARCH" --env stable -v
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FlClash-Android-Custom-${{ inputs.arch || 'arm64' }}
+          path: ./dist
+          overwrite: true
